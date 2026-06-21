@@ -1,0 +1,15 @@
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.chatArea { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; padding: 0.5rem 0 1rem; }
+.msg { display: flex; gap: 0.65rem; align-items: flex-start; }
+.userMsg { flex-direction: row-reverse; }
+.botIcon { color: var(--sky); margin-top: 0.2rem; flex-shrink: 0; }
+.bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem 1rem; font-size: 0.875rem; line-height: 1.65; max-width: 72ch; white-space: pre-wrap; }
+.userMsg .bubble { background: var(--sky-dim); border-color: rgba(96,180,255,0.2); }
+.thinking { display: flex; gap: 5px; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.thinking span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); animation: blink 1.2s infinite; }
+.thinking span:nth-child(2) { animation-delay: 0.2s; }
+.thinking span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+.doneBar { display: flex; align-items: center; gap: 1rem; background: var(--leaf-dim); border: 1px solid rgba(61,220,132,0.2); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--leaf); font-weight: 600; }
+.inputBar { display: flex; gap: 0.65rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }

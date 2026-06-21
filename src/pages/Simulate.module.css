@@ -1,0 +1,11 @@
+.title { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.sub { font-size: 0.875rem; color: var(--text-2); margin: 0.35rem 0 1.25rem; }
+.tabRow { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.tabBtn { display: flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid var(--border-2); background: transparent; color: var(--text-2); font-size: 0.82rem; font-weight: 600; transition: all var(--fast); }
+.tabBtn:hover { background: var(--surface-2); color: var(--text); }
+.tabActive { background: var(--leaf-dim) !important; color: var(--leaf) !important; border-color: rgba(61,220,132,0.3) !important; }
+.formCard { max-width: 700px; }
+.err { color: var(--danger); font-size: 0.82rem; margin-top: 0.75rem; }
+.resultPanel { max-width: 700px; margin-top: 1.25rem; }
+.resultRow { display: flex; align-items: center; gap: 2rem; flex-wrap: wrap; }
+.rVal { font-size: 1.6rem; font-weight: 700; font-family: var(--font-mono); letter-spacing: -0.03em; margin-top: 0.3rem; }

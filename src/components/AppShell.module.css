@@ -1,0 +1,23 @@
+.shell {
+  display: flex;
+}
+.main {
+  margin-left: 220px;
+  flex: 1;
+  min-height: 100dvh;
+}
+.loader {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pulse {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--leaf-dim);
+  border-top-color: var(--leaf);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
