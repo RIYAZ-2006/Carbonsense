@@ -1,0 +1,155 @@
+/* ── CarbonSense Design Tokens ─────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  /* palette */
+  --bg:         #0b1013;
+  --surface:    #111820;
+  --surface-2:  #18232e;
+  --border:     rgba(255,255,255,0.07);
+  --border-2:   rgba(255,255,255,0.12);
+
+  --leaf:       #3ddc84;      /* primary accent – chlorophyll green */
+  --leaf-dim:   rgba(61,220,132,0.12);
+  --leaf-glow:  rgba(61,220,132,0.35);
+  --sky:        #60b4ff;      /* secondary – atmospheric blue */
+  --sky-dim:    rgba(96,180,255,0.10);
+  --warn:       #ffb347;
+  --danger:     #ff5f6d;
+
+  --text:       #e8edf2;
+  --text-2:     #8ca0b5;
+  --text-3:     #4a5f72;
+
+  /* type */
+  --font-sans:  'Space Grotesk', system-ui, sans-serif;
+  --font-mono:  'DM Mono', monospace;
+
+  /* motion */
+  --ease:       cubic-bezier(.22,.68,0,1.2);
+  --fast:       120ms;
+  --mid:        240ms;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 16px; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--leaf); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+button { font-family: var(--font-sans); cursor: pointer; }
+
+input, select, textarea {
+  font-family: var(--font-sans);
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color var(--fast), box-shadow var(--fast);
+  width: 100%;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 3px var(--leaf-dim);
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 99px; }
+
+/* utility classes */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.5rem;
+}
+.card-sm { padding: 1rem; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.2rem;
+  border-radius: 8px;
+  border: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background var(--fast), transform var(--fast), box-shadow var(--fast);
+  white-space: nowrap;
+}
+.btn:active { transform: scale(0.97); }
+
+.btn-primary {
+  background: var(--leaf);
+  color: #0b1013;
+}
+.btn-primary:hover { background: #50e899; box-shadow: 0 0 18px var(--leaf-glow); }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid var(--border-2);
+}
+.btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+
+.btn-danger {
+  background: rgba(255,95,109,0.12);
+  color: var(--danger);
+  border: 1px solid rgba(255,95,109,0.25);
+}
+.btn-danger:hover { background: rgba(255,95,109,0.22); }
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.tag-green { background: var(--leaf-dim); color: var(--leaf); }
+.tag-blue  { background: var(--sky-dim); color: var(--sky); }
+.tag-warn  { background: rgba(255,179,71,0.12); color: var(--warn); }
+
+.mono { font-family: var(--font-mono); }
+
+.page-wrapper {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.75rem;
+}
+
+/* form group */
+.field { display: flex; flex-direction: column; gap: 0.4rem; }
+.field label { font-size: 0.8rem; font-weight: 600; color: var(--text-2); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+@media (max-width: 600px) { .field-row { grid-template-columns: 1fr; } }

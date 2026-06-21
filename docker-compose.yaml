@@ -1,0 +1,35 @@
+name: carbonsense-docker    # ← this is what shows in Docker Desktop
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: carbonsense-mongodb
+    restart: unless-stopped
+    volumes:
+      - carbonsense_mongo_data:/data/db
+    ports:
+      - "27018:27017"
+    networks:
+      - carbonsense-net
+
+  app:
+    build: .
+    container_name: carbonsense-app
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    env_file:
+      - .env
+    depends_on:
+      - mongo
+    volumes:
+      - ./ml/trained_models:/app/ml/trained_models
+    networks:
+      - carbonsense-net
+
+networks:
+  carbonsense-net:
+    driver: bridge
+
+volumes:
+  carbonsense_mongo_data:

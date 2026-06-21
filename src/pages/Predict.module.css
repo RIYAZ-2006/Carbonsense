@@ -1,0 +1,18 @@
+.title { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.sub { font-size: 0.875rem; color: var(--text-2); margin: 0.35rem 0 1.5rem; }
+.layout { display: grid; grid-template-columns: 1fr 320px; gap: 1.25rem; align-items: start; }
+@media(max-width: 840px) { .layout { grid-template-columns: 1fr; } }
+.formCard { display: flex; flex-direction: column; gap: 1rem; }
+.err { color: var(--danger); font-size: 0.82rem; }
+.resultCard { text-align: center; }
+.bigNum { font-size: 3rem; font-weight: 800; font-family: var(--font-mono); letter-spacing: -0.04em; margin: 0.75rem 0 0.25rem; }
+.bigNum span { font-size: 1rem; font-weight: 400; color: var(--text-2); }
+.equiv { font-size: 0.8rem; color: var(--text-3); margin-bottom: 1.25rem; }
+.scale { display: flex; gap: 0.5rem; justify-content: center; }
+.tier {
+  flex: 1; padding: 0.35rem 0.5rem; border-radius: 6px;
+  border: 1px solid var(--border-2); font-size: 0.75rem; font-weight: 600;
+  color: var(--text-3); transition: all var(--fast);
+}
+.tierActive { background: rgba(255,255,255,0.04); }
+.placeholder { color: var(--text-3); display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 2rem 0; font-size: 0.85rem; }
