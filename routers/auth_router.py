@@ -39,7 +39,7 @@ async def login(payload: LoginRequest, response: Response):
         "message": "Login successful",
         "access_token": result["access_token"],
         "user": result["user"],
-    }
+    } 
 
 
 @router.post("/refresh")

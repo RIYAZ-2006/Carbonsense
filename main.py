@@ -48,12 +48,12 @@ app.include_router(interview_router)
 async def health():
     return {"status": "healthy", "service": "carbonsense"}
 
-if os.path.exists("dist"):
-    app.mount("/assets", StaticFiles(directory="dist/assets"), name="assets")
+# if os.path.exists("dist"):
+#     app.mount("/assets", StaticFiles(directory="dist/assets"), name="assets")
 
-    @app.get("/{full_path:path}")
-    async def serve_spa(full_path: str):
-        return FileResponse("dist/index.html")
+#     @app.get("/{full_path:path}")
+#     async def serve_spa(full_path: str):
+#         return FileResponse("dist/index.html")
 
 if __name__ == "__main__":
     import uvicorn
