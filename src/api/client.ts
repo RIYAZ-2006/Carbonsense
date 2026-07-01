@@ -47,6 +47,7 @@ export const authApi = {
     api.post('/auth/login', payload),
   logout: () => api.post('/auth/logout'),
   logoutAll: () => api.post('/auth/logout-all'),
+  me: () => api.get('/users/me'),
 };
 
 // ── Activities ────────────────────────────────────────────────────────

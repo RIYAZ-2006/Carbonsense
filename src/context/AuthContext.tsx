@@ -22,11 +22,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Rehydrate from localStorage on first mount
+  // Validate against the server on first mount instead of trusting localStorage
   useEffect(() => {
-    const stored = localStorage.getItem('cs_user');
-    if (stored) setUser(JSON.parse(stored));
-    setLoading(false);
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    authApi
+      .me()
+      .then(({ data }) => {
+        setUser(data.user);
+        localStorage.setItem('cs_user', JSON.stringify(data.user));
+      })
+      .catch(() => {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('cs_user');
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const login = async (email: string, password: string) => {
