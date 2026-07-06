@@ -63,8 +63,8 @@ export default function Interview() {
     <div className="page-wrapper" style={{ display: 'flex', flexDirection: 'column', height: 'calc(100dvh - 2rem)' }}>
       <div className={styles.header}>
         <div>
-          <p className="section-label">Activity Interview</p>
-          <h2 className={styles.title}>Log via conversation</h2>
+          <p className="section-label">AI Assistant</p>
+          <h2 className={styles.title}>Log, ask, or get suggestions</h2>
         </div>
         <button className="btn btn-ghost" onClick={startInterview} disabled={loading}>
           <RefreshCw size={13} /> New session

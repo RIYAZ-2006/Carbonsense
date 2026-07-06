@@ -15,5 +15,5 @@ scikit-learn==1.5.0
 joblib==1.4.2
 numpy==1.26.4
 
-# AI Advisor
-anthropic==0.111.0
+# AI Advisor (OpenRouter via OpenAI-compatible SDK)
+openai==1.59.6

@@ -6,7 +6,6 @@ import Dashboard from './pages/Dashboard';
 import LogActivity from './pages/LogActivity';
 import Predict from './pages/Predict';
 import Simulate from './pages/Simulate';
-import Advisor from './pages/Advisor';
 import Interview from './pages/Interview';
 
 export default function App() {
@@ -20,7 +19,7 @@ export default function App() {
             <Route path="/log"        element={<LogActivity />} />
             <Route path="/predict"    element={<Predict />} />
             <Route path="/simulate"   element={<Simulate />} />
-            <Route path="/advisor"    element={<Advisor />} />
+            <Route path="/advisor"    element={<Navigate to="/interview" replace />} />
             <Route path="/interview"  element={<Interview />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

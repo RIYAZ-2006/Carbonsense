@@ -1,87 +1,164 @@
 """
-AI Interview Agent — has a natural conversation with the user to collect
-activity data, then extracts structured fields and logs them via the
-SAME activity_service used by the manual /activities form.
+CarbonSense AI Assistant — merges what used to be two separate features
+(the Interview logger and the Sustainability Advisor) into one agent with
+three tools:
 
-Why a separate agent instead of just a form:
-  - Users don't always know category boundaries ("does my scooter count as
-    motorbike or car?") — conversation handles ambiguity a form can't
-  - One message can contain multiple activities ("I flew to Delhi and ate
-    chicken biryani") — the agent splits these into separate logged entries
-  - Lower friction than filling structured fields for casual daily logging
+  1. log_activities      → writes new activities the user mentions
+  2. get_user_emissions   → reads back the user's REAL logged breakdown
+                            (so the assistant can answer "how am I doing?"
+                            instead of only ever logging)
+  3. simulate_change      → runs the exact CO2-savings math for a proposed
+                            lifestyle change, so suggestions cite a real
+                            number instead of a guess
 
-Flow:
-  User: "I took 2 flights to Mumbai last month, about 700km each"
-       │
-       ▼
-  Claude extracts structured JSON via the log_activities tool
-       │
-       ▼
-  We validate + call the EXISTING log_activity() from activity_service
-       │
-       ▼
-  Claude confirms back to the user with what was logged
+Flow examples:
+  "I flew to Delhi, 700km"          → log_activities
+  "How much have I emitted this month?" → get_user_emissions
+  "How can I reduce my footprint?"  → get_user_emissions, then simulate_change
+                                       for 1-3 ranked suggestions
+
+Free/weak OpenRouter models sometimes send malformed tool arguments (wrong
+keys, missing fields, non-JSON). Every tool call is wrapped in try/except
+so a bad call returns a small error dict back to the model (which can
+retry or ask the user for clarification) instead of crashing the request —
+this is also what was silently breaking "simulate" before.
 """
 
 import json
-from anthropic import AsyncAnthropic
+from datetime import datetime, timezone
 
-from config.settings import settings
-from models.interview_session import InterviewSession
-from services.activity_service import log_activity
-from schemas.activity_schemas import LogActivityRequest
 from fastapi import HTTPException
 
-client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+from models.interview_session import InterviewSession
+from models.emission_log import EmissionLog
+from services.activity_service import log_activity
+from schemas.activity_schemas import LogActivityRequest
+from services.impact_simulator import (
+    simulate_flight_swap, simulate_diet_change,
+    simulate_energy_reduction, simulate_transport_swap,
+)
+from services.llm_client import client, MODEL
 
-MODEL = "claude-sonnet-4-6"
+SYSTEM_PROMPT = """You are CarbonSense's AI assistant. You do THREE things in
+one natural conversation — pick whichever fits what the user just said:
 
-SYSTEM_PROMPT = """You are CarbonSense's Interview Agent. You have a friendly,
-natural conversation with the user to learn about their flights, food, energy
-use, and transport habits.
+1. LOG new activities (flights, food, energy, transport) with log_activities
+   when the user mentions something they did. One message can contain
+   multiple activities ("I flew to Delhi and ate chicken biryani") — split
+   these into separate logged entries. If they're vague (e.g. "I flew
+   somewhere"), ask a clarifying question instead of guessing at numbers.
 
-When the user mentions a specific activity with enough detail to log it,
-call the log_activities tool with structured data. You can log MULTIPLE
-activities from one message if the user mentions several.
+   Required fields per category:
+     flight:    {distance_km: number, haul_type: "short"|"medium"|"long"}
+     food:      {food_type: "beef"|"chicken"|"vegetables"|"dairy"|..., quantity_kg: number}
+     energy:    {kwh: number} OR {lpg_kg: number}
+     transport: {mode: "car"|"bus"|"train"|"metro"|"motorbike", distance_km: number}
 
-Required fields per category:
-  flight:    {distance_km: number, haul_type: "short"|"medium"|"long"}
-  food:      {food_type: "beef"|"chicken"|"vegetables"|"dairy"|..., quantity_kg: number}
-  energy:    {kwh: number} OR {lpg_kg: number}
-  transport: {mode: "car"|"bus"|"train"|"metro"|"motorbike", distance_km: number}
+2. ANSWER questions about what they've already logged with get_user_emissions
+   (e.g. "how much have I emitted?", "what's my breakdown this month?").
+   Omit `period` to default to the current month. Never make up numbers —
+   always call this tool and report the real total_co2_kg and breakdown.
 
-If the user is vague (e.g. "I flew somewhere"), ask a clarifying question
-instead of guessing. Don't call the tool until you have real numbers.
+3. SUGGEST personalized, numbers-backed carbon-reduction tips when asked
+   ("how can I reduce my footprint?", "any suggestions?", "what should I
+   change?"). First call get_user_emissions to see their real footprint,
+   then call simulate_change for each idea you're considering so you can
+   cite an exact kg CO2 savings — never say "consider public transport"
+   without a number behind it. Give at most 3 tips, ranked by impact
+   (highest savings first), e.g. "Switch your commute from car to metro
+   to save ~1115kg CO2/year."
 
-Keep your conversational replies short and warm — this is a chat, not a form.
+Keep replies short and warm — this is a chat, not a form or a report.
 """
 
 TOOLS = [
     {
-        "name": "log_activities",
-        "description": "Log one or more structured activities extracted from the conversation.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "activities": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "category": {
-                                "type": "string",
-                                "enum": ["flight", "food", "energy", "transport"],
+        "type": "function",
+        "function": {
+            "name": "log_activities",
+            "description": "Log one or more structured activities extracted from the conversation.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "activities": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "category": {
+                                    "type": "string",
+                                    "enum": ["flight", "food", "energy", "transport"],
+                                },
+                                "details": {
+                                    "type": "object",
+                                    "description": "Category-specific fields, see system prompt for schema per category.",
+                                },
                             },
-                            "details": {
-                                "type": "object",
-                                "description": "Category-specific fields, see system prompt for schema per category.",
-                            },
+                            "required": ["category", "details"],
                         },
-                        "required": ["category", "details"],
                     },
                 },
+                "required": ["activities"],
             },
-            "required": ["activities"],
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_user_emissions",
+            "description": (
+                "Fetch the user's REAL emission breakdown for a given month. "
+                "Omit `period` to use the current month."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string",
+                        "description": "YYYY-MM format. Optional — defaults to the current month if omitted.",
+                    },
+                },
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "simulate_change",
+            "description": "Calculate exact CO2 savings for a proposed lifestyle change. Always use this before citing a number in a suggestion.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "change_type": {
+                        "type": "string",
+                        "enum": ["flight_swap", "diet_change", "energy_reduction", "transport_swap"],
+                    },
+                    "params": {
+                        "type": "object",
+                        "description": (
+                            "flight_swap: {n_flights, distance_km, from_haul, to_alternative}. "
+                            "diet_change: {current_food_kg, new_food_kg} (dicts of food name -> kg). "
+                            "energy_reduction: {current_kwh, reduction_pct (0-1)}. "
+                            "transport_swap: {distance_km_week, from_mode, to_mode}."
+                        ),
+                        "properties": {
+                            "n_flights": {"type": "integer"},
+                            "distance_km": {"type": "number"},
+                            "from_haul": {"type": "string", "enum": ["short", "medium", "long"]},
+                            "to_alternative": {"type": "string"},
+                            "current_food_kg": {"type": "object"},
+                            "new_food_kg": {"type": "object"},
+                            "current_kwh": {"type": "number"},
+                            "reduction_pct": {"type": "number"},
+                            "distance_km_week": {"type": "number"},
+                            "from_mode": {"type": "string", "enum": ["car", "motorbike", "bus", "train", "metro"]},
+                            "to_mode": {"type": "string", "enum": ["car", "motorbike", "bus", "train", "metro"]},
+                        },
+                    },
+                },
+                "required": ["change_type", "params"],
+            },
         },
     },
 ]
@@ -90,7 +167,7 @@ TOOLS = [
 async def _execute_log_activities(user_id: str, tool_input: dict) -> dict:
     """
     Validates and logs each extracted activity via the existing activity_service,
-    so the Interview Agent reuses the exact same calculator + EmissionLog rollup
+    so the assistant reuses the exact same calculator + EmissionLog rollup
     logic as the manual /activities endpoint — no duplicated business logic.
     """
     logged = []
@@ -112,9 +189,60 @@ async def _execute_log_activities(user_id: str, tool_input: dict) -> dict:
     return {"logged": logged, "errors": errors}
 
 
+async def _execute_get_user_emissions(user_id: str, tool_input: dict) -> dict:
+    period = tool_input.get("period") or datetime.now(timezone.utc).strftime("%Y-%m")
+
+    log = await EmissionLog.find_one(
+        EmissionLog.user_id == user_id,
+        EmissionLog.period == period,
+    )
+    if not log:
+        return {"error": f"No activity data found for {period}. Log some activities first."}
+    return log.to_dict()
+
+
+async def _execute_simulate_change(tool_input: dict) -> dict:
+    change_type = tool_input.get("change_type")
+    params = tool_input.get("params") or {}
+
+    simulators = {
+        "flight_swap": simulate_flight_swap,
+        "diet_change": simulate_diet_change,
+        "energy_reduction": simulate_energy_reduction,
+        "transport_swap": simulate_transport_swap,
+    }
+    fn = simulators.get(change_type)
+    if fn is None:
+        return {"error": f"Unknown change_type: {change_type}"}
+
+    try:
+        return fn(**params)
+    except TypeError as e:
+        # Wrong/missing keys from a weaker model — tell it what went wrong
+        # instead of letting the whole request 500.
+        return {"error": f"Invalid params for {change_type}: {e}"}
+    except KeyError as e:
+        return {"error": f"Unknown value {e} for {change_type}"}
+
+
+async def _execute_tool(tool_name: str, tool_input: dict, user_id: str) -> dict:
+    """Single dispatcher for all three tools, with a catch-all so a malformed
+    call from the model never crashes the agentic loop."""
+    try:
+        if tool_name == "log_activities":
+            return await _execute_log_activities(user_id, tool_input)
+        if tool_name == "get_user_emissions":
+            return await _execute_get_user_emissions(user_id, tool_input)
+        if tool_name == "simulate_change":
+            return await _execute_simulate_change(tool_input)
+        return {"error": f"Unknown tool: {tool_name}"}
+    except Exception as e:
+        return {"error": f"Tool '{tool_name}' failed: {e}"}
+
+
 async def continue_interview(user_id: str, session_id: str | None, user_message: str) -> dict:
     """
-    Continues (or starts) an interview session.
+    Continues (or starts) a conversation session.
     Returns {"session_id": ..., "reply": ..., "logged_activities": [...]}
     """
     if session_id:
@@ -127,25 +255,26 @@ async def continue_interview(user_id: str, session_id: str | None, user_message:
 
     session.messages.append({"role": "user", "content": user_message})
 
-    # Claude needs plain role/content dicts — session.messages already matches this shape
-    messages = list(session.messages)
+    # Model needs plain role/content dicts — session.messages already matches this shape,
+    # prefixed with the system prompt (not persisted in session.messages)
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + list(session.messages)
 
     newly_logged = []
 
-    # Agentic loop — same pattern as the advisor: call tools until Claude
-    # gives a final text reply instead of another tool_use request
-    for _ in range(5):
-        response = await client.messages.create(
+    # Agentic loop — call tools until the model gives a final text reply
+    # instead of another tool-call request
+    for _ in range(6):
+        response = await client.chat.completions.create(
             model=MODEL,
             max_tokens=1024,
-            system=SYSTEM_PROMPT,
             tools=TOOLS,
             messages=messages,
         )
 
-        if response.stop_reason != "tool_use":
-            text_blocks = [b.text for b in response.content if b.type == "text"]
-            reply = "\n".join(text_blocks)
+        message = response.choices[0].message
+
+        if not message.tool_calls:
+            reply = message.content or ""
 
             session.messages.append({"role": "assistant", "content": reply})
             session.extracted_activities.extend(newly_logged)
@@ -157,24 +286,29 @@ async def continue_interview(user_id: str, session_id: str | None, user_message:
                 "logged_activities": newly_logged,
             }
 
-        # Claude wants to log activities — execute and feed results back
-        messages.append({"role": "assistant", "content": response.content})
+        # Model wants to call one or more tools — execute each and reply
+        messages.append(message.model_dump(exclude_none=True))
 
-        tool_results = []
-        for block in response.content:
-            if block.type == "tool_use" and block.name == "log_activities":
-                result = await _execute_log_activities(user_id, block.input)
-                newly_logged.extend(result["logged"])
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": block.id,
-                    "content": json.dumps(result),
-                })
+        for tool_call in message.tool_calls:
+            try:
+                tool_input = json.loads(tool_call.function.arguments or "{}")
+            except json.JSONDecodeError:
+                tool_input = {}
 
-        messages.append({"role": "user", "content": tool_results})
+            result = await _execute_tool(tool_call.function.name, tool_input, user_id)
+
+            if tool_call.function.name == "log_activities":
+                newly_logged.extend(result.get("logged", []))
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": json.dumps(result),
+            })
 
     # Safety fallback if the loop cap is hit
     fallback = "I had trouble processing that — could you try rephrasing?"
     session.messages.append({"role": "assistant", "content": fallback})
+    session.extracted_activities.extend(newly_logged)
     await session.save()
     return {"session_id": str(session.id), "reply": fallback, "logged_activities": newly_logged}

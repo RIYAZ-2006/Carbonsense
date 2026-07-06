@@ -25,18 +25,13 @@ Flow:
 """
 
 import json
-from anthropic import AsyncAnthropic
 
-from config.settings import settings
 from models.emission_log import EmissionLog
 from services.impact_simulator import (
     simulate_flight_swap, simulate_diet_change,
     simulate_energy_reduction, simulate_transport_swap,
 )
-
-client = AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
-
-MODEL = "claude-sonnet-4-6"
+from services.llm_client import client, MODEL
 
 SYSTEM_PROMPT = """You are CarbonSense's Sustainability Advisor.
 
@@ -54,37 +49,43 @@ Give at most 3 tips, ranked by impact (highest CO2 savings first).
 
 TOOLS = [
     {
-        "name": "get_user_emissions",
-        "description": "Fetch the user's emission breakdown for a given month.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "period": {"type": "string", "description": "YYYY-MM format"},
+        "type": "function",
+        "function": {
+            "name": "get_user_emissions",
+            "description": "Fetch the user's emission breakdown for a given month.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "period": {"type": "string", "description": "YYYY-MM format"},
+                },
+                "required": ["period"],
             },
-            "required": ["period"],
         },
     },
     {
-        "name": "simulate_change",
-        "description": "Calculate exact CO2 savings for a proposed lifestyle change.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "change_type": {
-                    "type": "string",
-                    "enum": ["flight_swap", "diet_change", "energy_reduction", "transport_swap"],
+        "type": "function",
+        "function": {
+            "name": "simulate_change",
+            "description": "Calculate exact CO2 savings for a proposed lifestyle change.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "change_type": {
+                        "type": "string",
+                        "enum": ["flight_swap", "diet_change", "energy_reduction", "transport_swap"],
+                    },
+                    "params": {
+                        "type": "object",
+                        "description": (
+                            "flight_swap: {n_flights, distance_km, from_haul, to_alternative}. "
+                            "diet_change: {current_food_kg, new_food_kg}. "
+                            "energy_reduction: {current_kwh, reduction_pct}. "
+                            "transport_swap: {distance_km_week, from_mode, to_mode}."
+                        ),
+                    },
                 },
-                "params": {
-                    "type": "object",
-                    "description": (
-                        "flight_swap: {n_flights, distance_km, from_haul, to_alternative}. "
-                        "diet_change: {current_food_kg, new_food_kg}. "
-                        "energy_reduction: {current_kwh, reduction_pct}. "
-                        "transport_swap: {distance_km_week, from_mode, to_mode}."
-                    ),
-                },
+                "required": ["change_type", "params"],
             },
-            "required": ["change_type", "params"],
         },
     },
 ]
@@ -124,36 +125,36 @@ async def get_sustainability_tips(user_id: str, user_question: str) -> str:
     Claude asks for tools -> we execute them -> feed results back -> repeat
     until Claude gives a final text answer.
     """
-    messages = [{"role": "user", "content": user_question}]
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_question},
+    ]
 
     # Cap iterations so a misbehaving loop can't run forever
     for _ in range(5):
-        response = await client.messages.create(
+        response = await client.chat.completions.create(
             model=MODEL,
             max_tokens=1024,
-            system=SYSTEM_PROMPT,
             tools=TOOLS,
             messages=messages,
         )
 
-        if response.stop_reason != "tool_use":
-            # Claude gave its final answer — extract and return the text
-            text_blocks = [b.text for b in response.content if b.type == "text"]
-            return "\n".join(text_blocks)
+        message = response.choices[0].message
 
-        # Claude wants to call one or more tools — execute each and reply
-        messages.append({"role": "assistant", "content": response.content})
+        if not message.tool_calls:
+            # Model gave its final answer
+            return message.content or ""
 
-        tool_results = []
-        for block in response.content:
-            if block.type == "tool_use":
-                result = await _execute_tool(block.name, block.input, user_id)
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": block.id,
-                    "content": json.dumps(result),
-                })
+        # Model wants to call one or more tools — execute each and reply
+        messages.append(message.model_dump(exclude_none=True))
 
-        messages.append({"role": "user", "content": tool_results})
+        for tool_call in message.tool_calls:
+            tool_input = json.loads(tool_call.function.arguments or "{}")
+            result = await _execute_tool(tool_call.function.name, tool_input, user_id)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": json.dumps(result),
+            })
 
     return "I wasn't able to complete the analysis — please try again."

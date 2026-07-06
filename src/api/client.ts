@@ -72,12 +72,7 @@ export const simulateApi = {
   transportSwap: (payload: unknown) => api.post('/simulate/transport-swap', payload),
 };
 
-// ── Advisor ───────────────────────────────────────────────────────────
-export const advisorApi = {
-  tips: (question: string) => api.post('/advisor/tips', { question }),
-};
-
-// ── Interview ─────────────────────────────────────────────────────────
+// ── Interview / AI Assistant ─────────────────────────────────────────
 export const interviewApi = {
   message: (payload: { session_id?: string; message: string }) =>
     api.post('/interview/message', payload),

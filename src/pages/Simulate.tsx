@@ -15,7 +15,7 @@ const TABS: { id: Tab; label: string; icon: typeof Plane }[] = [
 ];
 
 function ResultPanel({ r }: { r: SimulationResult }) {
-  const saved = r.saved_co2_kg >= 0;
+  const saved = r.savings_kg >= 0;
   return (
     <div className={styles.resultPanel}>
       <div className={styles.resultRow}>
@@ -26,18 +26,18 @@ function ResultPanel({ r }: { r: SimulationResult }) {
         <ArrowRight size={20} style={{ color: 'var(--text-3)', marginTop: '1.3rem' }} />
         <div>
           <p className="section-label">After</p>
-          <div className={styles.rVal} style={{ color: 'var(--leaf)' }}>{r.new_co2_kg.toFixed(1)} kg</div>
+          <div className={styles.rVal} style={{ color: 'var(--leaf)' }}>{r.projected_co2_kg.toFixed(1)} kg</div>
         </div>
         <div>
           <p className="section-label">{saved ? 'Saved' : 'Added'}</p>
           <div className={styles.rVal} style={{ color: saved ? 'var(--leaf)' : 'var(--danger)' }}>
-            {saved ? '-' : '+'}{Math.abs(r.saved_co2_kg).toFixed(1)} kg
+            {saved ? '-' : '+'}{Math.abs(r.savings_kg).toFixed(1)} kg
           </div>
         </div>
         <div>
           <p className="section-label">Reduction</p>
           <div className={styles.rVal} style={{ color: 'var(--sky)' }}>
-            {r.saved_pct.toFixed(1)}%
+            {r.savings_pct.toFixed(1)}%
           </div>
         </div>
       </div>

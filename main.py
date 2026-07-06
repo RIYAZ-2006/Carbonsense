@@ -8,7 +8,6 @@ from routers.user_router import router as user_router
 from routers.activity_router import router as activity_router
 from routers.predict_router import router as predict_router
 from routers.simulator_router import router as simulator_router
-from routers.advisor_router import router as advisor_router
 from routers.interview_router import router as interview_router
 from fastapi.staticfiles import StaticFiles      # ← add
 from fastapi.responses import FileResponse       # ← add
@@ -40,7 +39,6 @@ app.include_router(user_router)
 app.include_router(activity_router)
 app.include_router(predict_router)
 app.include_router(simulator_router)
-app.include_router(advisor_router)
 app.include_router(interview_router)
 
 

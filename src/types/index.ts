@@ -78,18 +78,12 @@ export interface TransportSwapRequest {
 }
 
 export interface SimulationResult {
+  category: string;
+  description: string;
   current_co2_kg: number;
-  new_co2_kg: number;
-  saved_co2_kg: number;
-  saved_pct: number;
-}
-
-// ── Advisor ──────────────────────────────────────────────────────────
-export interface AdvisorRequest {
-  question: string;
-}
-export interface AdvisorResponse {
-  answer: string;
+  projected_co2_kg: number;
+  savings_kg: number;
+  savings_pct: number;
 }
 
 // ── Interview ─────────────────────────────────────────────────────────

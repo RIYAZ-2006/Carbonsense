@@ -62,5 +62,5 @@ async def get_current_month_summary(user_id: str) -> dict:
         EmissionLog.period == period,
     )
     if not log:
-        return {"period": period, "total_co2_kg": 0.0, "breakdown": {}}
-    return log.to_dict()
+        return {"period": period, "total_co2_kg": 0.0, "by_category": {}}
+    return {**log.to_dict(), "by_category": log.to_dict()["breakdown"]}

@@ -5,7 +5,6 @@ import {
   BarChart2,
   Zap,
   MessageSquare,
-  Bot,
   LogOut,
   Leaf,
 } from 'lucide-react';
@@ -17,8 +16,7 @@ const NAV = [
   { to: '/log',        icon: Plus,             label: 'Log Activity'},
   { to: '/predict',    icon: BarChart2,         label: 'Predict'    },
   { to: '/simulate',   icon: Zap,              label: 'Simulate'   },
-  { to: '/advisor',    icon: Bot,              label: 'AI Advisor' },
-  { to: '/interview',  icon: MessageSquare,    label: 'Interview'  },
+  { to: '/interview',  icon: MessageSquare,    label: 'AI Assistant' },
 ];
 
 export default function Sidebar() {
